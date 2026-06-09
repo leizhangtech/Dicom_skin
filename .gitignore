@@ -32,7 +32,9 @@ debuging.txt
 
 # Generated conversion outputs
 output/
+output_derm_dicom*/
 temp_images/
+temp_derm_dicom*/
 data/temp_images/
 data/extracted_images/
 
