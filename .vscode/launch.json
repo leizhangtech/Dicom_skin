@@ -1,0 +1,35 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Run DICOM Converter",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}\\dicom_converter.py",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "justMyCode": true
+    },
+    {
+      "name": "Verify Current DICOM File",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}\\verify_rgb.py",
+      "args": [
+        "${file}"
+      ],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "justMyCode": true
+    },
+    {
+      "name": "Show Private Tags",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}\\show_dicom_with_names.py",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "justMyCode": true
+    }
+  ]
+}
