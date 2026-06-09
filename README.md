@@ -10,6 +10,7 @@ with standard DICOM dermoscopy fields.
 
 ```text
 Derm_DICOM_Converter.py             Main converter
+dicom_metadata_viewer.py            DICOM metadata and image viewer
 final_diagnosis_icd11_mapping.csv   final_diagnosis to ICD-11 mapping table
 requirements.txt                    Python dependencies
 run.bat                             Windows runner
@@ -87,6 +88,20 @@ Run the converter on local source data:
 
 ```powershell
 .\.venv\Scripts\python.exe Derm_DICOM_Converter.py --output-dir output_derm_dicom_test --temp-dir temp_derm_dicom_test
+```
+
+Inspect a generated DICOM file:
+
+```powershell
+.\.venv\Scripts\python.exe dicom_metadata_viewer.py output_derm_dicom\AA0337.dcm
+```
+
+Export metadata JSON and a preview image:
+
+```powershell
+.\.venv\Scripts\python.exe dicom_metadata_viewer.py output_derm_dicom\AA0337.dcm `
+  --json-out output_derm_dicom\AA0337_metadata.json `
+  --save-image output_derm_dicom\AA0337_preview.png
 ```
 
 This project is intended for research and data conversion workflows. Validate
