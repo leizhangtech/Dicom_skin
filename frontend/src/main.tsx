@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import {
   FileText,
   Filter,
+  FolderOpen,
   Image as ImageIcon,
   Maximize2,
   Pencil,
@@ -222,6 +223,9 @@ function MetadataTable({
 function App() {
   const [files, setFiles] = React.useState<DicomFile[]>([]);
   const [selectedFile, setSelectedFile] = React.useState("");
+  const [directoryId, setDirectoryId] = React.useState("default");
+  const [directoryPath, setDirectoryPath] = React.useState("");
+  const [folderInput, setFolderInput] = React.useState("output_derm_dicom");
   const [inspectResult, setInspectResult] = React.useState<InspectResponse | null>(null);
   const [editorOptions, setEditorOptions] = React.useState<EditorOptions | null>(null);
   const [pageMode, setPageMode] = React.useState<PageMode>("viewer");
@@ -231,13 +235,18 @@ function App() {
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState("");
 
-  const loadFiles = React.useCallback(async () => {
-    const data = await fetchJson<{ files: DicomFile[] }>(`${API_BASE}/api/dicoms`);
+  const loadFiles = React.useCallback(async (targetDirectoryId = directoryId) => {
+    const params = targetDirectoryId === "default" ? "" : `?directory_id=${encodeURIComponent(targetDirectoryId)}`;
+    const data = await fetchJson<{ directory_id: string; directory_path: string; files: DicomFile[] }>(
+      `${API_BASE}/api/dicoms${params}`,
+    );
     setFiles(data.files);
-  }, []);
+    setDirectoryId(data.directory_id);
+    setDirectoryPath(data.directory_path);
+  }, [directoryId]);
 
   React.useEffect(() => {
-    loadFiles().catch((err) => setError(err.message));
+    loadFiles("default").catch((err) => setError(err.message));
     fetchJson<EditorOptions>(`${API_BASE}/api/editor/options`)
       .then(setEditorOptions)
       .catch((err) => setError(err.message));
@@ -247,11 +256,36 @@ function App() {
     setLoading(true);
     setError("");
     try {
-      const data = await fetchJson<InspectResponse>(`${API_BASE}/api/dicoms/${encodeURIComponent(fileName)}`);
+      const params = directoryId === "default" ? "" : `?directory_id=${encodeURIComponent(directoryId)}`;
+      const data = await fetchJson<InspectResponse>(`${API_BASE}/api/dicoms/${encodeURIComponent(fileName)}${params}`);
       setInspectResult(data);
       setSelectedFile(fileName);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not inspect DICOM");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadFolder() {
+    setLoading(true);
+    setError("");
+    try {
+      const data = await fetchJson<{ directory_id: string; directory_path: string; files: DicomFile[] }>(
+        `${API_BASE}/api/dicoms/directory`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ path: folderInput }),
+        },
+      );
+      setDirectoryId(data.directory_id);
+      setDirectoryPath(data.directory_path);
+      setFiles(data.files);
+      setSelectedFile("");
+      setInspectResult(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load DICOM folder");
     } finally {
       setLoading(false);
     }
@@ -286,7 +320,9 @@ function App() {
     setError("");
     try {
       const data = await fetchJson<InspectResponse>(
-        `${API_BASE}/api/dicoms/${encodeURIComponent(selectedFile)}/metadata`,
+        `${API_BASE}/api/dicoms/${encodeURIComponent(selectedFile)}/metadata${
+          directoryId === "default" ? "" : `?directory_id=${encodeURIComponent(directoryId)}`
+        }`,
         {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
@@ -361,11 +397,30 @@ function App() {
             />
           </label>
 
+          <div className="folder-picker">
+            <div className="panel-title compact">
+              <FolderOpen size={17} />
+              <span>DICOM Folder</span>
+            </div>
+            <div className="folder-controls">
+              <input
+                value={folderInput}
+                onChange={(event) => setFolderInput(event.target.value)}
+                placeholder="output_derm_dicom"
+              />
+              <button className="icon-button subtle" onClick={loadFolder}>
+                Load
+              </button>
+            </div>
+            <small title={directoryPath}>{directoryPath || "Default: output_derm_dicom"}</small>
+          </div>
+
           <div className="panel-title compact">
             <FileText size={17} />
-            <span>Output Files</span>
+            <span>DICOM Files</span>
           </div>
           <div className="file-list">
+            {files.length === 0 && <div className="empty-file-list">No DICOM files found.</div>}
             {files.map((file) => (
               <button
                 key={file.file_name}

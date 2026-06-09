@@ -116,11 +116,41 @@ button {
   gap: 8px;
   color: #2c5f8f;
   background: #f8fbff;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 
 .upload-target input {
   display: none;
+}
+
+.folder-picker {
+  margin-bottom: 16px;
+}
+
+.folder-controls {
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.folder-controls input {
+  min-width: 0;
+  flex: 1;
+  height: 36px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 0 10px;
+  color: #1f2d3d;
+}
+
+.folder-picker small {
+  display: block;
+  margin-top: 6px;
+  color: #68798c;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .file-list {
@@ -128,6 +158,10 @@ button {
   flex-direction: column;
   gap: 6px;
   margin-top: 10px;
+  max-height: 520px;
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-gutter: stable;
 }
 
 .file-item {
@@ -156,6 +190,15 @@ button {
 .file-item small {
   margin-top: 2px;
   color: #68798c;
+}
+
+.empty-file-list {
+  border: 1px solid #e1e6ee;
+  border-radius: 6px;
+  color: #68798c;
+  background: #f8fafc;
+  padding: 14px 10px;
+  font-size: 13px;
 }
 
 .image-toolbar,
@@ -450,6 +493,10 @@ td {
     border-right: 0;
     border-left: 0;
     max-height: none;
+  }
+
+  .file-list {
+    max-height: 360px;
   }
 
   .image-stage {

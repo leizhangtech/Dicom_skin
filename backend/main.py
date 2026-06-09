@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import tempfile
 import csv
+import hashlib
 import re
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 import pydicom
 from fastapi import FastAPI, File, HTTPException, UploadFile
@@ -19,6 +20,7 @@ from dicom_metadata_viewer import inspect_dicom_file, read_dicom_relaxed
 ROOT_DIR = Path(__file__).resolve().parents[1]
 OUTPUT_DIR = ROOT_DIR / "output_derm_dicom"
 ICD11_MAPPING_PATH = ROOT_DIR / "final_diagnosis_icd11_mapping.csv"
+DIRECTORY_REGISTRY: Dict[str, Path] = {"default": OUTPUT_DIR.resolve()}
 
 
 app = FastAPI(title="Dermoscopy DICOM Viewer API", version="1.0.0")
@@ -87,15 +89,28 @@ def _parse_tag(tag: str) -> tuple[int, int]:
     return int(match.group(1), 16), int(match.group(2), 16)
 
 
-def _safe_output_dicom_path(filename: str) -> Path:
+def _directory_id(path: Path) -> str:
+    digest = hashlib.sha256(str(path.resolve()).encode("utf-8")).hexdigest()[:16]
+    return f"dir_{digest}"
+
+
+def _resolve_directory(directory_id: Optional[str] = None) -> Path:
+    key = directory_id or "default"
+    path = DIRECTORY_REGISTRY.get(key)
+    if not path:
+        raise HTTPException(status_code=404, detail="DICOM directory is not registered. Load the folder again.")
+    return path
+
+
+def _safe_dicom_path(filename: str, directory_id: Optional[str] = None) -> Path:
     if not filename.lower().endswith(".dcm"):
         raise HTTPException(status_code=400, detail="Only .dcm files are supported.")
     if Path(filename).name != filename:
         raise HTTPException(status_code=400, detail="Nested paths are not allowed.")
 
-    path = (OUTPUT_DIR / filename).resolve()
-    output_root = OUTPUT_DIR.resolve()
-    if output_root not in path.parents:
+    directory = _resolve_directory(directory_id)
+    path = (directory / filename).resolve()
+    if directory not in path.parents:
         raise HTTPException(status_code=400, detail="Invalid DICOM path.")
     if not path.exists():
         raise HTTPException(status_code=404, detail="DICOM file not found.")
@@ -157,10 +172,11 @@ def health() -> Dict[str, str]:
 
 
 @app.get("/api/dicoms")
-def list_dicoms() -> Dict[str, List[Dict[str, Any]]]:
-    OUTPUT_DIR.mkdir(exist_ok=True)
+def list_dicoms(directory_id: Optional[str] = None) -> Dict[str, Any]:
+    directory = _resolve_directory(directory_id)
+    directory.mkdir(exist_ok=True)
     files = []
-    for path in sorted(OUTPUT_DIR.glob("*.dcm")):
+    for path in sorted(directory.glob("*.dcm")):
         files.append(
             {
                 "file_name": path.name,
@@ -168,12 +184,30 @@ def list_dicoms() -> Dict[str, List[Dict[str, Any]]]:
                 "modified_time": path.stat().st_mtime,
             }
         )
-    return {"files": files}
+    return {
+        "directory_id": directory_id or "default",
+        "directory_path": str(directory),
+        "files": files,
+    }
+
+
+@app.post("/api/dicoms/directory")
+def register_dicom_directory(payload: Dict[str, Any]) -> Dict[str, Any]:
+    raw_path = str(payload.get("path", "")).strip().strip('"')
+    if not raw_path:
+        raise HTTPException(status_code=400, detail="Folder path is required.")
+    directory = Path(raw_path).expanduser().resolve()
+    if not directory.exists() or not directory.is_dir():
+        raise HTTPException(status_code=404, detail="Folder was not found.")
+
+    directory_id = _directory_id(directory)
+    DIRECTORY_REGISTRY[directory_id] = directory
+    return list_dicoms(directory_id)
 
 
 @app.get("/api/dicoms/{filename}")
-def inspect_output_dicom(filename: str) -> Dict[str, Any]:
-    path = _safe_output_dicom_path(filename)
+def inspect_output_dicom(filename: str, directory_id: Optional[str] = None) -> Dict[str, Any]:
+    path = _safe_dicom_path(filename, directory_id)
     return _inspect(path)
 
 
@@ -188,8 +222,8 @@ def editor_options() -> Dict[str, Any]:
 
 
 @app.patch("/api/dicoms/{filename}/metadata")
-def update_dicom_metadata(filename: str, payload: Dict[str, Any]) -> Dict[str, Any]:
-    path = _safe_output_dicom_path(filename)
+def update_dicom_metadata(filename: str, payload: Dict[str, Any], directory_id: Optional[str] = None) -> Dict[str, Any]:
+    path = _safe_dicom_path(filename, directory_id)
     edit_type = payload.get("edit_type")
     value = str(payload.get("value", ""))
 
