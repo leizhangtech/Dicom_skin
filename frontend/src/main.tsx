@@ -291,6 +291,26 @@ function App() {
     }
   }
 
+  async function browseFolder() {
+    setLoading(true);
+    setError("");
+    try {
+      const data = await fetchJson<{ directory_id: string; directory_path: string; files: DicomFile[] }>(
+        `${API_BASE}/api/dicoms/pick-directory`,
+      );
+      setDirectoryId(data.directory_id);
+      setDirectoryPath(data.directory_path);
+      setFolderInput(data.directory_path);
+      setFiles(data.files);
+      setSelectedFile("");
+      setInspectResult(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not browse DICOM folder");
+    } finally {
+      setLoading(false);
+    }
+  }
+
   async function uploadFile(file: File) {
     setLoading(true);
     setError("");
@@ -408,6 +428,9 @@ function App() {
                 onChange={(event) => setFolderInput(event.target.value)}
                 placeholder="output_derm_dicom"
               />
+              <button className="icon-button subtle" onClick={browseFolder}>
+                Browse
+              </button>
               <button className="icon-button subtle" onClick={loadFolder}>
                 Load
               </button>

@@ -205,6 +205,34 @@ def register_dicom_directory(payload: Dict[str, Any]) -> Dict[str, Any]:
     return list_dicoms(directory_id)
 
 
+@app.get("/api/dicoms/pick-directory")
+def pick_dicom_directory() -> Dict[str, Any]:
+    try:
+        import tkinter as tk
+        from tkinter import filedialog
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Folder picker is not available: {exc}") from exc
+
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    try:
+        selected = filedialog.askdirectory(
+            title="Select DICOM folder",
+            initialdir=str(OUTPUT_DIR if OUTPUT_DIR.exists() else ROOT_DIR),
+        )
+    finally:
+        root.destroy()
+
+    if not selected:
+        return list_dicoms("default")
+
+    directory = Path(selected).resolve()
+    directory_id = _directory_id(directory)
+    DIRECTORY_REGISTRY[directory_id] = directory
+    return list_dicoms(directory_id)
+
+
 @app.get("/api/dicoms/{filename}")
 def inspect_output_dicom(filename: str, directory_id: Optional[str] = None) -> Dict[str, Any]:
     path = _safe_dicom_path(filename, directory_id)

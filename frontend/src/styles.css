@@ -131,16 +131,21 @@ button {
   display: flex;
   gap: 8px;
   margin-top: 8px;
+  flex-wrap: wrap;
 }
 
 .folder-controls input {
-  min-width: 0;
+  min-width: 150px;
   flex: 1;
   height: 36px;
   border: 1px solid #cbd5e1;
   border-radius: 6px;
   padding: 0 10px;
   color: #1f2d3d;
+}
+
+.folder-controls .icon-button {
+  flex: 0 0 auto;
 }
 
 .folder-picker small {
