@@ -326,7 +326,7 @@ function App() {
     <div className="app-shell">
       <header className="top-bar">
         <div>
-          <h1>DICOM Viewer</h1>
+          <h1>{pageMode === "editor" ? "DICOM Editor" : "DICOM Viewer"}</h1>
           <p>{activeName}</p>
         </div>
         <div className="top-actions">
