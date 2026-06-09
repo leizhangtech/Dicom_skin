@@ -235,7 +235,7 @@ function App() {
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState("");
 
-  const loadFiles = React.useCallback(async (targetDirectoryId = directoryId) => {
+  async function loadFiles(targetDirectoryId: string) {
     const params = targetDirectoryId === "default" ? "" : `?directory_id=${encodeURIComponent(targetDirectoryId)}`;
     const data = await fetchJson<{ directory_id: string; directory_path: string; files: DicomFile[] }>(
       `${API_BASE}/api/dicoms${params}`,
@@ -243,14 +243,14 @@ function App() {
     setFiles(data.files);
     setDirectoryId(data.directory_id);
     setDirectoryPath(data.directory_path);
-  }, [directoryId]);
+  }
 
   React.useEffect(() => {
     loadFiles("default").catch((err) => setError(err.message));
     fetchJson<EditorOptions>(`${API_BASE}/api/editor/options`)
       .then(setEditorOptions)
       .catch((err) => setError(err.message));
-  }, [loadFiles]);
+  }, []);
 
   async function inspectFile(fileName: string) {
     setLoading(true);
@@ -394,7 +394,7 @@ function App() {
               Editor
             </button>
           </div>
-          <button className="icon-button" onClick={() => loadFiles().catch((err) => setError(err.message))}>
+          <button className="icon-button" onClick={() => loadFiles(directoryId).catch((err) => setError(err.message))}>
             <RefreshCcw size={18} />
             Refresh
           </button>

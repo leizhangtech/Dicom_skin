@@ -176,7 +176,7 @@ def list_dicoms(directory_id: Optional[str] = None) -> Dict[str, Any]:
     directory = _resolve_directory(directory_id)
     directory.mkdir(exist_ok=True)
     files = []
-    for path in sorted(directory.glob("*.dcm")):
+    for path in sorted(p for p in directory.iterdir() if p.is_file() and p.suffix.lower() == ".dcm"):
         files.append(
             {
                 "file_name": path.name,
