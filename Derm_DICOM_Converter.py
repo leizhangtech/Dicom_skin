@@ -194,6 +194,10 @@ DIAGNOSIS_ICD11_CODES = {
         "2C3Y",
         "Other specified malignant neoplasms of skin",
     ),
+    "vascular lesion": (
+        "2E81.Z",
+        "Benign vascular neoplasms, unspecified",
+    ),
 }
 
 

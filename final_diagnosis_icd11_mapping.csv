@@ -8,3 +8,4 @@ SCC,226,2C31,Squamous cell carcinoma of skin,ICD11,WHO ICD-11 MMS 2026-01 Simple
 Dermatofibroma,57,2F23.0,Dermatofibroma,ICD11,WHO ICD-11 MMS 2026-01 Simple Tabulation,"Exact ICD-11 title match."
 Melanoma,38,2C30,Melanoma of skin,ICD11,WHO ICD-11 MMS 2026-01 Simple Tabulation,"Mapped to melanoma of skin because this is a dermoscopy skin lesion dataset."
 "Other malignant",5,2C3Y,Other specified malignant neoplasms of skin,ICD11,WHO ICD-11 MMS 2026-01 Simple Tabulation,"Residual malignant skin neoplasm category."
+"Vascular lesion",0,2E81.Z,"Benign vascular neoplasms, unspecified",ICD11,WHO ICD-11 MMS 2026-01 Simple Tabulation,"Added lesion type category. Generic vascular lesion mapped to unspecified benign vascular neoplasm; use a more specific code if the source diagnosis is later split."
