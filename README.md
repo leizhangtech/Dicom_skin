@@ -118,7 +118,7 @@ npm install
 cd ..
 ```
 
-Start the Python API:
+Start the Python API on `127.0.0.1:8010`:
 
 ```powershell
 .\.venv\Scripts\python.exe run_api.py
