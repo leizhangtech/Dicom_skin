@@ -1,0 +1,10 @@
+source_final_diagnosis,count,icd11_code,icd11_title,coding_scheme,source,notes
+"Benign Keratotic (SK, lentigo)",526,2F21.0,Seborrhoeic keratosis,ICD11,WHO ICD-11 MMS 2026-01 Simple Tabulation,"Closest single ICD-11 stem code for the combined source category; split SK and lentigo upstream if separate coding is required."
+AK,456,EK90.0,Actinic keratosis,ICD11,WHO ICD-11 MMS 2026-01 Simple Tabulation,"AK expanded to actinic keratosis."
+BCC,364,2C32,Basal cell carcinoma of skin,ICD11,WHO ICD-11 MMS 2026-01 Simple Tabulation,"BCC expanded to basal cell carcinoma."
+SCC,226,2C31,Squamous cell carcinoma of skin,ICD11,WHO ICD-11 MMS 2026-01 Simple Tabulation,"SCC expanded to squamous cell carcinoma."
+"Other benign",207,2F2Y,Other specified benign cutaneous neoplasms,ICD11,WHO ICD-11 MMS 2026-01 Simple Tabulation,"Residual benign cutaneous neoplasm category."
+"Benign Naevus",206,2F20.Z,"Melanocytic naevus, unspecified",ICD11,WHO ICD-11 MMS 2026-01 Simple Tabulation,"Source does not specify common/acquired/congenital/atypical subtype."
+Dermatofibroma,57,2F23.0,Dermatofibroma,ICD11,WHO ICD-11 MMS 2026-01 Simple Tabulation,"Exact ICD-11 title match."
+Melanoma,38,2C30,Melanoma of skin,ICD11,WHO ICD-11 MMS 2026-01 Simple Tabulation,"Mapped to melanoma of skin because this is a dermoscopy skin lesion dataset."
+"Other malignant",5,2C3Y,Other specified malignant neoplasms of skin,ICD11,WHO ICD-11 MMS 2026-01 Simple Tabulation,"Residual malignant skin neoplasm category."

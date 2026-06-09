@@ -156,10 +156,44 @@ PREVIOUS_SKIN_PROCEDURE_CODES = {
 
 
 DIAGNOSIS_ICD11_CODES = {
-    # These values are intentionally isolated here. HIC maps final diagnosis to
-    # ICD-11, but the worksheet does not include the diagnosis code table.
-    "melanoma": "2C30",
-    "other malignant": "2F3Y",
+    # Source: WHO ICD-11 MMS 2026-01 Simple Tabulation.
+    # Keys are normalized values from data/matedata.csv final_diagnosis.
+    "benign keratotic (sk, lentigo)": (
+        "2F21.0",
+        "Seborrhoeic keratosis",
+    ),
+    "ak": (
+        "EK90.0",
+        "Actinic keratosis",
+    ),
+    "bcc": (
+        "2C32",
+        "Basal cell carcinoma of skin",
+    ),
+    "scc": (
+        "2C31",
+        "Squamous cell carcinoma of skin",
+    ),
+    "other benign": (
+        "2F2Y",
+        "Other specified benign cutaneous neoplasms",
+    ),
+    "benign naevus": (
+        "2F20.Z",
+        "Melanocytic naevus, unspecified",
+    ),
+    "dermatofibroma": (
+        "2F23.0",
+        "Dermatofibroma",
+    ),
+    "melanoma": (
+        "2C30",
+        "Melanoma of skin",
+    ),
+    "other malignant": (
+        "2C3Y",
+        "Other specified malignant neoplasms of skin",
+    ),
 }
 
 
@@ -309,7 +343,7 @@ def ethnic_group_value(value: str) -> Optional[str]:
     return ETHNIC_GROUP_CODES.get(text, text.upper().replace(" ", ""))
 
 
-def final_diagnosis_code(value: str) -> str:
+def final_diagnosis_code(value: str) -> tuple[str, str]:
     text = normalize_key(value)
     if text in DIAGNOSIS_ICD11_CODES:
         return DIAGNOSIS_ICD11_CODES[text]
@@ -317,7 +351,7 @@ def final_diagnosis_code(value: str) -> str:
         "No ICD-11 mapping configured for final diagnosis %r; storing UNKNOWN CodeValue",
         value,
     )
-    return "UNKNOWN"
+    return "UNKNOWN", "Unknown final diagnosis"
 
 
 class MetadataTable:
@@ -536,8 +570,9 @@ class DermDICOMConverter:
         ds.AssessedAttributeValueSequence = self._build_assessed_attribute_values(row)
 
         final_diagnosis = row_value(row, "final_diagnosis")
+        diagnosis_code, diagnosis_title = final_diagnosis_code(final_diagnosis)
         ds.ConceptNameCodeSequence = Sequence(
-            [code_item(final_diagnosis_code(final_diagnosis), "FinalDiagnosis", "ICD11")]
+            [code_item(diagnosis_code, diagnosis_title, "ICD11")]
         )
 
     def _add_pixel_data(self, ds: Dataset, image_path: Path) -> None:
