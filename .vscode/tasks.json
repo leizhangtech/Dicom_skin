@@ -6,7 +6,7 @@
       "type": "shell",
       "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
       "args": [
-        "dicom_converter.py"
+        "Derm_DICOM_Converter.py"
       ],
       "options": {
         "cwd": "${workspaceFolder}"
@@ -26,20 +26,7 @@
         "-ExecutionPolicy",
         "Bypass",
         "-Command",
-        "$files = Get-ChildItem output -Filter *.dcm | ForEach-Object { $_.FullName }; & .\\.venv\\Scripts\\python.exe verify_rgb.py $files"
-      ],
-      "options": {
-        "cwd": "${workspaceFolder}"
-      },
-      "group": "test",
-      "problemMatcher": []
-    },
-    {
-      "label": "Verify Private Tags",
-      "type": "shell",
-      "command": "${workspaceFolder}\\.venv\\Scripts\\python.exe",
-      "args": [
-        "verify_all_fields.py"
+        "$files = Get-ChildItem output_derm_dicom -Filter *.dcm | ForEach-Object { $_.FullName }; & .\\.venv\\Scripts\\python.exe verify_rgb.py $files"
       ],
       "options": {
         "cwd": "${workspaceFolder}"

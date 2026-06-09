@@ -2,9 +2,9 @@
 """
 Dermatology DICOM converter.
 
-This converter keeps the image handling approach from dicom_converter.py and
-rebuilds the metadata layout to follow the HIC dermoscopy mapping worksheet and
-the DICOM dermoscopy supplement:
+This converter keeps the established image handling approach and rebuilds the
+metadata layout to follow the HIC dermoscopy mapping worksheet and the DICOM
+dermoscopy supplement:
 
 - Modality is DMS.
 - Patient, study, series, anatomic region, laterality, and institution fields

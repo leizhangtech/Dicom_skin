@@ -119,8 +119,8 @@ def main() -> int:
     if len(sys.argv) < 2:
         print("Usage: python verify_rgb.py <dicom_file.dcm> [...]")
         print("\nExample:")
-        print("  python verify_rgb.py output/AA0337.dcm")
-        print("  python verify_rgb.py output/*.dcm")
+        print("  python verify_rgb.py output_derm_dicom/AA0337.dcm")
+        print("  python verify_rgb.py output_derm_dicom/*.dcm")
         return 1
 
     results = []

@@ -1,9 +1,8 @@
 @echo off
-REM DICOM Converter - Windows Run Script
-REM This script converts dermatoscopic images to DICOM format
+REM Dermoscopy DICOM Converter - Windows Run Script
 
 echo ========================================
-echo DICOM Converter - Dermatoscopic Images
+echo Dermoscopy DICOM Converter
 echo ========================================
 echo.
 
@@ -50,7 +49,7 @@ echo Starting DICOM conversion...
 echo.
 
 REM Run the converter
-python dicom_converter.py
+python Derm_DICOM_Converter.py
 
 if errorlevel 1 (
     echo.
@@ -62,7 +61,7 @@ if errorlevel 1 (
 echo.
 echo ========================================
 echo Conversion completed successfully!
-echo Check the output folder for DICOM files
+echo Check the output_derm_dicom folder for DICOM files
 echo ========================================
 echo.
 pause

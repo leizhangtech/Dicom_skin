@@ -1,113 +1,94 @@
-# DICOM Converter for Dermatoscopic Images
+# Dermoscopy DICOM Converter
 
-A Python tool for converting dermatoscopic images into DICOM files with embedded clinical metadata. The project supports batch conversion, configurable metadata mapping, private DICOM tags for dermatology fields, and color verification for generated files.
+Python converter for dermoscopic images and HIC metadata CSV files.
 
-## Features
+The current main entry point is `Derm_DICOM_Converter.py`. It converts source
+images to DICOM while preserving the image data path and rebuilding metadata
+with standard DICOM dermoscopy fields.
 
-- Batch conversion from image files to DICOM.
-- Metadata extraction from CSV files.
-- Configurable DICOM field mapping through `metadata_config.json`.
-- JPEG/YBR output for smaller DICOM files, with optional uncompressed RGB output.
-- Private DICOM tag registration under the `DERM1` private creator.
-- Viewer and verification utilities for inspecting generated DICOM files.
-
-## Project Layout
+## Main Files
 
 ```text
-Dicom_skin/
-  config.py                    Main path and DICOM configuration
-  dicom_converter.py           Batch image-to-DICOM converter
-  dicom_viewer.py              DICOM image and metadata viewer
-  dicom_metadata_viewer.py     Full metadata inspection tool
-  private_dicom_dict.py        DERM1 private tag dictionary
-  show_dicom_with_names.py     Private-tag-aware DICOM text viewer
-  verify_rgb.py                Color image verification tool
-  metadata_config.json         Metadata and compression settings
-  requirements.txt             Python dependencies
-  data/
-    dermatoscopic/             Source images
-    matedata.csv               Metadata CSV
-  output/                      Generated DICOM files
+Derm_DICOM_Converter.py             Main converter
+final_diagnosis_icd11_mapping.csv   final_diagnosis to ICD-11 mapping table
+requirements.txt                    Python dependencies
+run.bat                             Windows runner
+run.sh                              Linux/macOS runner
+open_vscode.bat                     Open this folder in VS Code
+data/test_dicoms_ok/                Reference DICOM samples
+docs/                               Local DICOM/HIC reference documents
 ```
 
-The converter also supports the legacy layout where `dermatoscopic/` and `matedata.csv` are placed directly in the project root.
-
-## Requirements
-
-- Python 3.8 or newer
-- `pydicom`
-- `Pillow`
-- `numpy`
-- `matplotlib` for viewer scripts
-
-Install dependencies:
-
-```bash
-pip install -r requirements.txt
-```
-
-On this workspace, the local virtual environment already contains the required packages:
+## Install
 
 ```powershell
-.\.venv\Scripts\python.exe dicom_converter.py
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
 
-## Metadata CSV
+## Run
 
-The converter expects at least these columns:
+Default input paths:
 
-```csv
-study_id,patient_age,lesion_number,final_diagnosis,source_of_final_diagnosis
-AA0337,80,2,"Benign Keratotic (SK, lentigo)",Triage
-AA1010,80,1,AK,Consultation
-AA3487,69,1,BCC,Biopsy
-```
-
-`study_id` must match the image file name in `data/dermatoscopic/`.
-
-## Run Conversion
+- Images: `data/dermatoscopic`
+- Metadata CSV: `data/matedata.csv`
+- Output: `output_derm_dicom`
 
 ```powershell
-.\.venv\Scripts\python.exe dicom_converter.py
+.\.venv\Scripts\python.exe Derm_DICOM_Converter.py
 ```
 
 or:
 
-```bash
-python dicom_converter.py
+```powershell
+.\run.bat
 ```
 
-Generated files are written to `output/`. The extracted metadata preview is written to `output/extracted_metadata.json`.
-
-## Verify Output
-
-Verify color image data:
+Useful options:
 
 ```powershell
-.\.venv\Scripts\python.exe verify_rgb.py output\AA0337.dcm
+.\.venv\Scripts\python.exe Derm_DICOM_Converter.py `
+  --input-dir data\dermatoscopic `
+  --metadata-csv data\matedata.csv `
+  --output-dir output_derm_dicom
 ```
 
-View private tags with readable names:
+Use the DICOM Supplement 212 dermoscopic SOP Class UID instead of the reference
+sample's Secondary Capture SOP Class:
 
 ```powershell
-.\.venv\Scripts\python.exe show_dicom_with_names.py
+.\.venv\Scripts\python.exe Derm_DICOM_Converter.py --dermoscopic-sop-class
 ```
 
-Inspect all DICOM metadata:
+## Metadata Mapping
+
+The converter writes these key metadata structures:
+
+- `(0008,0060) Modality = DMS`
+- `(0008,2218) AnatomicRegionSequence`
+- `(0020,0060) Laterality`
+- `(0040,0555) AcquisitionContextSequence`
+- `(0082,0010) AssessedAttributeValueSequence`
+- `(0040,A043) ConceptNameCodeSequence` for final diagnosis ICD-11 code
+
+`final_diagnosis` values are mapped through
+`final_diagnosis_icd11_mapping.csv` and the matching dictionary in
+`Derm_DICOM_Converter.py`.
+
+## Validate
+
+Compile check:
 
 ```powershell
-.\.venv\Scripts\python.exe dicom_metadata_viewer.py output\AA0337.dcm
+.\.venv\Scripts\python.exe -m py_compile Derm_DICOM_Converter.py
 ```
 
-## DICOM Details
+Run the converter on local source data:
 
-- SOP Class UID: `1.2.840.10008.5.1.4.1.1.7` (Secondary Capture Image Storage)
-- JPEG Transfer Syntax: `1.2.840.10008.1.2.4.50` (JPEG Baseline)
-- Default Photometric Interpretation: `YBR_FULL_422`
-- Modality: `XC` (External-camera Photography)
-- Private Creator: `DERM1` at `(0009,0010)`
-- Private data tags: `(0009,1010)` through `(0009,1070)`
+```powershell
+.\.venv\Scripts\python.exe Derm_DICOM_Converter.py --output-dir output_derm_dicom_test --temp-dir temp_derm_dicom_test
+```
 
-## Notes
-
-These DICOM files are intended for research, education, and archive workflows. Validate the generated output against local clinical, legal, and institutional requirements before clinical use.
+This project is intended for research and data conversion workflows. Validate
+the generated DICOM files against local clinical, legal, and institutional
+requirements before clinical use.

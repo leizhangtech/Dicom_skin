@@ -9,7 +9,10 @@
   "search.exclude": {
     ".venv": true,
     "output": true,
+    "output_derm_dicom": true,
+    "output_derm_dicom_test": true,
     "temp_images": true,
+    "temp_derm_dicom_test": true,
     "data/dermatoscopic": true,
     "data/temp_images": true,
     "data/extracted_images": true

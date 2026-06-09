@@ -1,5 +1,4 @@
-# DICOM Converter - Python Dependencies
-# Cross-platform compatibility: Windows, Linux, macOS
+# Dermoscopy DICOM Converter - Python Dependencies
 
 # Core DICOM handling
 pydicom>=2.4.0
@@ -9,12 +8,3 @@ Pillow>=10.0.0
 
 # Numerical computing
 numpy>=1.24.0
-
-# Image display (for dicom_viewer.py)
-matplotlib>=3.5.0
-
-# CSV processing (built-in, but listing for clarity)
-# csv - included in Python standard library
-
-# Path handling (built-in, but listing for clarity)
-# pathlib - included in Python standard library

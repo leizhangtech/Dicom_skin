@@ -1,11 +1,10 @@
 #!/bin/bash
-# DICOM Converter - Linux/macOS Run Script
-# This script converts dermatoscopic images to DICOM format
+# Dermoscopy DICOM Converter - Linux/macOS Run Script
 
 set -e  # Exit on error
 
 echo "========================================"
-echo "DICOM Converter - Dermatoscopic Images"
+echo "Dermoscopy DICOM Converter"
 echo "========================================"
 echo ""
 
@@ -61,7 +60,7 @@ echo "Starting DICOM conversion..."
 echo ""
 
 # Run the converter
-python3 dicom_converter.py
+python3 Derm_DICOM_Converter.py
 
 if [ $? -ne 0 ]; then
     echo ""
@@ -72,6 +71,6 @@ fi
 echo ""
 echo "========================================"
 echo "Conversion completed successfully!"
-echo "Check the output folder for DICOM files"
+echo "Check the output_derm_dicom folder for DICOM files"
 echo "========================================"
 echo ""
