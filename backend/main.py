@@ -205,7 +205,7 @@ def register_dicom_directory(payload: Dict[str, Any]) -> Dict[str, Any]:
     return list_dicoms(directory_id)
 
 
-@app.get("/api/dicoms/pick-directory")
+@app.get("/api/folders/pick-dicom-folder")
 def pick_dicom_directory() -> Dict[str, Any]:
     try:
         import tkinter as tk

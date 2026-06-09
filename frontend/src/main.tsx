@@ -296,7 +296,7 @@ function App() {
     setError("");
     try {
       const data = await fetchJson<{ directory_id: string; directory_path: string; files: DicomFile[] }>(
-        `${API_BASE}/api/dicoms/pick-directory`,
+        `${API_BASE}/api/folders/pick-dicom-folder`,
       );
       setDirectoryId(data.directory_id);
       setDirectoryPath(data.directory_path);
