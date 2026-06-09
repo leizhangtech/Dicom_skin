@@ -1,0 +1,49 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Local/editor/system files
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Runtime logs and scratch notes
+*.log
+debuging.txt
+
+# Generated conversion outputs
+output/
+temp_images/
+data/temp_images/
+data/extracted_images/
+
+# Local smoke-test artifacts
+data/test_dicom/
+test_dicom/
+
+# Source/sample medical data and images.
+# Keep these outside git unless they have been explicitly de-identified and approved.
+data/matedata.csv
+data/dermatoscopic/
+
+# Large local reference/source files
+docs/*.pdf
+docs/*.xlsx
+
+# Screenshots and ad hoc captures
+Capture.PNG
