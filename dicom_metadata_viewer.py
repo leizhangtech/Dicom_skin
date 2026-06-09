@@ -5,6 +5,8 @@ for non-conformant values.
 """
 
 import argparse
+import base64
+import io
 import json
 import logging
 import sys
@@ -108,14 +110,17 @@ def collect_all_tags(
                 continue
 
             current_path = f"{path_prefix}{elem.tag}"
+            group = _group_key(str(elem.tag))
             row: Dict[str, Any] = {
                 "path": current_path,
                 "tag": str(elem.tag),
+                "group": group,
                 "keyword": elem.keyword,
                 "name": elem.name,
                 "vr": elem.VR,
                 "vm": elem.VM,
                 "is_private": bool(elem.tag.is_private),
+                "depth": current_path.count("/"),
             }
 
             if elem.VR == "SQ":
@@ -140,6 +145,124 @@ def collect_all_tags(
                 rows.append(row)
 
     return rows
+
+
+def _decode_pixel_array(dataset: Dataset) -> Any:
+    """Decode pixel data, applying the PlanarConfiguration fallback used by the CLI."""
+    with suppress_sh_length_warnings():
+        try:
+            return dataset.pixel_array
+        except Exception as e:
+            needs_planar_fix = (
+                not hasattr(dataset, "PlanarConfiguration")
+                and getattr(dataset, "SamplesPerPixel", 1) > 1
+            )
+            if needs_planar_fix and "Planar Configuration" in str(e):
+                dataset.PlanarConfiguration = 0
+                return dataset.pixel_array
+            raise e
+
+
+def dataset_to_png_data_url(dataset: Dataset) -> Dict[str, str]:
+    """Return DICOM pixel data as a PNG data URL for browser display."""
+    if not IMAGE_LIBS_AVAILABLE:
+        raise RuntimeError("Image libraries are not installed. Install matplotlib, pillow, numpy.")
+
+    pixel_array = _decode_pixel_array(dataset)
+    if len(pixel_array.shape) == 2:
+        img = Image.fromarray(pixel_array, mode="L")
+    else:
+        img = Image.fromarray(pixel_array, mode="RGB")
+
+    buffer = io.BytesIO()
+    img.save(buffer, format="PNG")
+    encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
+    return {
+        "mime_type": "image/png",
+        "data_url": f"data:image/png;base64,{encoded}",
+    }
+
+
+def _sequence_code_item(dataset: Dataset, sequence_name: str) -> Dict[str, str]:
+    if not hasattr(dataset, sequence_name):
+        return {}
+    sequence = getattr(dataset, sequence_name)
+    if not sequence:
+        return {}
+    item = sequence[0]
+    return {
+        "code_value": str(getattr(item, "CodeValue", "")),
+        "coding_scheme": str(getattr(item, "CodingSchemeDesignator", "")),
+        "code_meaning": str(getattr(item, "CodeMeaning", "")),
+    }
+
+
+def build_summary(dataset: Dataset) -> Dict[str, Any]:
+    """Build clinical summary fields for the React viewer."""
+    anatomic_region = _sequence_code_item(dataset, "AnatomicRegionSequence")
+    final_diagnosis = _sequence_code_item(dataset, "ConceptNameCodeSequence")
+
+    return {
+        "patient_id": str(getattr(dataset, "PatientID", "")),
+        "patient_name": str(getattr(dataset, "PatientName", "")),
+        "modality": str(getattr(dataset, "Modality", "")),
+        "laterality": str(getattr(dataset, "Laterality", "")),
+        "study_date": str(getattr(dataset, "StudyDate", "")),
+        "study_time": str(getattr(dataset, "StudyTime", "")),
+        "anatomic_region_code": anatomic_region.get("code_value", ""),
+        "anatomic_region_scheme": anatomic_region.get("coding_scheme", ""),
+        "anatomic_region": anatomic_region.get("code_meaning", ""),
+        "final_diagnosis_code": final_diagnosis.get("code_value", ""),
+        "final_diagnosis_scheme": final_diagnosis.get("coding_scheme", ""),
+        "final_diagnosis": final_diagnosis.get("code_meaning", ""),
+        "rows": int(getattr(dataset, "Rows", 0) or 0),
+        "columns": int(getattr(dataset, "Columns", 0) or 0),
+        "photometric_interpretation": str(getattr(dataset, "PhotometricInterpretation", "")),
+        "sop_class_uid": str(getattr(dataset, "SOPClassUID", "")),
+    }
+
+
+def inspect_dicom_dataset(
+    dataset: Dataset,
+    file_name: str,
+    max_value_len: int = 200,
+    include_binary: bool = False,
+    include_pixel_data: bool = False,
+    only_private: bool = False,
+) -> Dict[str, Any]:
+    """Return API-ready metadata, summary, and PNG preview for a DICOM dataset."""
+    rows = collect_all_tags(
+        dataset,
+        max_value_len=max_value_len,
+        include_binary=include_binary,
+        include_pixel_data=include_pixel_data,
+        only_private=only_private,
+    )
+    return {
+        "file_name": file_name,
+        "summary": build_summary(dataset),
+        "image": dataset_to_png_data_url(dataset),
+        "metadata": rows,
+    }
+
+
+def inspect_dicom_file(
+    dicom_path: Path,
+    max_value_len: int = 200,
+    include_binary: bool = False,
+    include_pixel_data: bool = False,
+    only_private: bool = False,
+) -> Dict[str, Any]:
+    """Read and inspect a DICOM file for API/frontend use."""
+    dataset = read_dicom_relaxed(dicom_path)
+    return inspect_dicom_dataset(
+        dataset,
+        file_name=dicom_path.name,
+        max_value_len=max_value_len,
+        include_binary=include_binary,
+        include_pixel_data=include_pixel_data,
+        only_private=only_private,
+    )
 
 
 def _group_key(tag_text: str) -> str:
@@ -195,21 +318,11 @@ def show_image(dataset: Dataset, title: str) -> None:
         logger.error("Image display libraries not installed. Install matplotlib, pillow, numpy.")
         return
 
-    with suppress_sh_length_warnings():
-        try:
-            pixel_array = dataset.pixel_array
-        except Exception as e:
-            needs_planar_fix = (
-                not hasattr(dataset, "PlanarConfiguration")
-                and getattr(dataset, "SamplesPerPixel", 1) > 1
-            )
-            if needs_planar_fix and "Planar Configuration" in str(e):
-                logger.info("Planar Configuration missing; defaulting to 0 and retrying pixel decode.")
-                dataset.PlanarConfiguration = 0
-                pixel_array = dataset.pixel_array
-            else:
-                logger.error("Could not decode pixel data: %s", e)
-                return
+    try:
+        pixel_array = _decode_pixel_array(dataset)
+    except Exception as e:
+        logger.error("Could not decode pixel data: %s", e)
+        return
 
     plt.figure(figsize=(12, 8))
     if len(pixel_array.shape) == 2:
@@ -228,20 +341,11 @@ def save_image(dataset: Dataset, output_path: Path) -> None:
         logger.error("Image save libraries not installed. Install matplotlib, pillow, numpy.")
         return
 
-    with suppress_sh_length_warnings():
-        try:
-            pixel_array = dataset.pixel_array
-        except Exception as e:
-            needs_planar_fix = (
-                not hasattr(dataset, "PlanarConfiguration")
-                and getattr(dataset, "SamplesPerPixel", 1) > 1
-            )
-            if needs_planar_fix and "Planar Configuration" in str(e):
-                dataset.PlanarConfiguration = 0
-                pixel_array = dataset.pixel_array
-            else:
-                logger.error("Could not decode pixel data: %s", e)
-                return
+    try:
+        pixel_array = _decode_pixel_array(dataset)
+    except Exception as e:
+        logger.error("Could not decode pixel data: %s", e)
+        return
 
     if isinstance(pixel_array, np.ndarray):
         if len(pixel_array.shape) == 2:

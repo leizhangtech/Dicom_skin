@@ -107,3 +107,35 @@ Export metadata JSON and a preview image:
 This project is intended for research and data conversion workflows. Validate
 the generated DICOM files against local clinical, legal, and institutional
 requirements before clinical use.
+
+## React DICOM Viewer
+
+Install frontend dependencies:
+
+```powershell
+cd frontend
+npm install
+cd ..
+```
+
+Start the Python API:
+
+```powershell
+.\.venv\Scripts\python.exe run_api.py
+```
+
+Start the React frontend in another terminal:
+
+```powershell
+cd frontend
+npm run dev
+```
+
+Open:
+
+```text
+http://127.0.0.1:5173
+```
+
+The viewer supports selecting files from `output_derm_dicom` and uploading a
+local `.dcm` file for one-off inspection.
