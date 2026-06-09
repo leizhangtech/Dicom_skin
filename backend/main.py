@@ -1,18 +1,24 @@
 from __future__ import annotations
 
 import tempfile
+import csv
+import re
 from pathlib import Path
 from typing import Any, Dict, List
 
+import pydicom
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from pydicom.dataset import Dataset
+from pydicom.sequence import Sequence
 
-from dicom_metadata_viewer import inspect_dicom_file
+from dicom_metadata_viewer import inspect_dicom_file, read_dicom_relaxed
 
 
 ROOT_DIR = Path(__file__).resolve().parents[1]
 OUTPUT_DIR = ROOT_DIR / "output_derm_dicom"
+ICD11_MAPPING_PATH = ROOT_DIR / "final_diagnosis_icd11_mapping.csv"
 
 
 app = FastAPI(title="Dermoscopy DICOM Viewer API", version="1.0.0")
@@ -24,6 +30,61 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+BINARY_OR_UNSAFE_VRS = {"OB", "OD", "OF", "OL", "OV", "OW", "SQ", "UN"}
+PIXEL_DATA_TAG = (0x7FE0, 0x0010)
+
+LATERALITY_OPTIONS = [
+    {"label": "Right", "code": "R"},
+    {"label": "Left", "code": "L"},
+    {"label": "Both/Midline", "code": "B"},
+    {"label": "Unpaired/Unknown", "code": "U"},
+]
+
+ANATOMIC_REGION_OPTIONS = [
+    {"label": "Head", "code": "69536005", "scheme": "SCT", "meaning": "Head"},
+    {"label": "Hand", "code": "85562004", "scheme": "SCT", "meaning": "Hand"},
+    {"label": "Mouth", "code": "123851003", "scheme": "SCT", "meaning": "Mouth"},
+    {
+        "label": "Chest, Abdomen and Pelvis",
+        "code": "416775004",
+        "scheme": "SCT",
+        "meaning": "Chest, Abdomen and Pelvis",
+    },
+    {"label": "Upper Limb", "code": "53120007", "scheme": "SCT", "meaning": "Upper Limb"},
+    {"label": "Lower Limb", "code": "61685007", "scheme": "SCT", "meaning": "Lower Limb"},
+]
+
+
+def _code_item(code: str, scheme: str, meaning: str) -> Dataset:
+    item = Dataset()
+    item.CodeValue = code
+    item.CodingSchemeDesignator = scheme
+    item.CodeMeaning = meaning
+    return item
+
+
+def _load_diagnosis_options() -> List[Dict[str, str]]:
+    options = []
+    with ICD11_MAPPING_PATH.open(newline="", encoding="utf-8-sig") as f:
+        for row in csv.DictReader(f):
+            options.append(
+                {
+                    "label": row["source_final_diagnosis"],
+                    "code": row["icd11_code"],
+                    "scheme": row["coding_scheme"],
+                    "meaning": row["icd11_title"],
+                }
+            )
+    return options
+
+
+def _parse_tag(tag: str) -> tuple[int, int]:
+    match = re.fullmatch(r"\(([0-9A-Fa-f]{4}),([0-9A-Fa-f]{4})\)", tag.strip())
+    if not match:
+        raise HTTPException(status_code=400, detail="Tag must use format (gggg,eeee).")
+    return int(match.group(1), 16), int(match.group(2), 16)
 
 
 def _safe_output_dicom_path(filename: str) -> Path:
@@ -46,6 +107,48 @@ def _inspect(path: Path) -> Dict[str, Any]:
         return inspect_dicom_file(path)
     except Exception as exc:
         raise HTTPException(status_code=422, detail=f"Could not inspect DICOM: {exc}") from exc
+
+
+def _apply_text_edit(dataset: Dataset, tag: str, value: str) -> None:
+    tag_tuple = _parse_tag(tag)
+    if tag_tuple == PIXEL_DATA_TAG:
+        raise HTTPException(status_code=400, detail="Pixel Data cannot be edited as text.")
+    if tag_tuple not in dataset:
+        raise HTTPException(status_code=404, detail=f"Tag {tag} was not found in the DICOM file.")
+    element = dataset[tag_tuple]
+    if element.VR in BINARY_OR_UNSAFE_VRS:
+        raise HTTPException(status_code=400, detail=f"Tag {tag} with VR {element.VR} cannot be edited as text.")
+    if len(value) > 256:
+        raise HTTPException(status_code=400, detail="Text value is too long.")
+    element.value = value
+
+
+def _apply_choice_edit(dataset: Dataset, field: str, value: str) -> None:
+    if field == "final_diagnosis":
+        match = next((item for item in _load_diagnosis_options() if item["code"] == value), None)
+        if not match:
+            raise HTTPException(status_code=400, detail="Invalid final diagnosis option.")
+        dataset.ConceptNameCodeSequence = Sequence(
+            [_code_item(match["code"], match["scheme"], match["meaning"])]
+        )
+        return
+
+    if field == "laterality":
+        if value not in {item["code"] for item in LATERALITY_OPTIONS}:
+            raise HTTPException(status_code=400, detail="Invalid laterality option.")
+        dataset.Laterality = value
+        return
+
+    if field == "anatomic_region":
+        match = next((item for item in ANATOMIC_REGION_OPTIONS if item["code"] == value), None)
+        if not match:
+            raise HTTPException(status_code=400, detail="Invalid anatomic region option.")
+        dataset.AnatomicRegionSequence = Sequence(
+            [_code_item(match["code"], match["scheme"], match["meaning"])]
+        )
+        return
+
+    raise HTTPException(status_code=400, detail=f"Unsupported choice field: {field}")
 
 
 @app.get("/api/health")
@@ -71,6 +174,38 @@ def list_dicoms() -> Dict[str, List[Dict[str, Any]]]:
 @app.get("/api/dicoms/{filename}")
 def inspect_output_dicom(filename: str) -> Dict[str, Any]:
     path = _safe_output_dicom_path(filename)
+    return _inspect(path)
+
+
+@app.get("/api/editor/options")
+def editor_options() -> Dict[str, Any]:
+    return {
+        "text_editable_tags": {},
+        "final_diagnosis": _load_diagnosis_options(),
+        "laterality": LATERALITY_OPTIONS,
+        "anatomic_region": ANATOMIC_REGION_OPTIONS,
+    }
+
+
+@app.patch("/api/dicoms/{filename}/metadata")
+def update_dicom_metadata(filename: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    path = _safe_output_dicom_path(filename)
+    edit_type = payload.get("edit_type")
+    value = str(payload.get("value", ""))
+
+    dataset = read_dicom_relaxed(path)
+    if edit_type == "text":
+        _apply_text_edit(dataset, str(payload.get("tag", "")), value)
+    elif edit_type == "choice":
+        _apply_choice_edit(dataset, str(payload.get("field", "")), value)
+    else:
+        raise HTTPException(status_code=400, detail="edit_type must be text or choice.")
+
+    try:
+        pydicom.dcmwrite(path, dataset, write_like_original=False)
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=f"Could not write DICOM: {exc}") from exc
+
     return _inspect(path)
 
 

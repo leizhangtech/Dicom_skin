@@ -139,3 +139,9 @@ http://127.0.0.1:5173
 
 The viewer supports selecting files from `output_derm_dicom` and uploading a
 local `.dcm` file for one-off inspection.
+
+Use the `Editor` tab to update metadata values for DICOM files selected from
+`output_derm_dicom`. Uploaded files are read-only. Free-text edits are available
+for top-level non-binary metadata tags. Final Diagnosis ICD-11, Anatomic Region,
+and Laterality use controlled drop-down choices. Every edit shows a confirmation
+prompt before the DICOM file is written.

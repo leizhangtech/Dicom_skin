@@ -5,7 +5,9 @@ import {
   Filter,
   Image as ImageIcon,
   Maximize2,
+  Pencil,
   RefreshCcw,
+  Save,
   Search,
   Upload,
 } from "lucide-react";
@@ -60,8 +62,28 @@ type InspectResponse = {
 };
 
 type FilterMode = "all" | "standard" | "private" | "sequences";
+type PageMode = "viewer" | "editor";
+
+type EditorOption = {
+  label: string;
+  code: string;
+  scheme?: string;
+  meaning?: string;
+};
+
+type EditorOptions = {
+  text_editable_tags: Record<string, string>;
+  final_diagnosis: EditorOption[];
+  laterality: EditorOption[];
+  anatomic_region: EditorOption[];
+};
 
 const API_BASE = "";
+const TEXT_UNSAFE_VRS = new Set(["OB", "OD", "OF", "OL", "OV", "OW", "SQ", "UN"]);
+
+function isTextEditableRow(row: MetadataRow) {
+  return row.depth === 0 && row.tag !== "(7FE0,0010)" && !TEXT_UNSAFE_VRS.has(row.vr);
+}
 
 function formatBytes(bytes: number) {
   if (!bytes) return "0 B";
@@ -124,10 +146,18 @@ function MetadataTable({
   rows,
   query,
   filterMode,
+  pageMode,
+  canEdit,
+  editorOptions,
+  onTextEdit,
 }: {
   rows: MetadataRow[];
   query: string;
   filterMode: FilterMode;
+  pageMode: PageMode;
+  canEdit: boolean;
+  editorOptions: EditorOptions | null;
+  onTextEdit: (row: MetadataRow) => void;
 }) {
   const normalizedQuery = query.trim().toLowerCase();
   const filteredRows = rows.filter((row) => {
@@ -168,7 +198,18 @@ function MetadataTable({
                 <td>{row.vr}</td>
                 <td>{row.vm}</td>
                 <td>{row.path}</td>
-                <td>{row.value}</td>
+                <td>
+                  <div className="value-cell">
+                    <span>{row.value}</span>
+                    {pageMode === "editor" &&
+                      canEdit &&
+                      isTextEditableRow(row) && (
+                        <button className="edit-mini" onClick={() => onTextEdit(row)} title="Edit value">
+                          <Pencil size={14} />
+                        </button>
+                      )}
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -182,6 +223,8 @@ function App() {
   const [files, setFiles] = React.useState<DicomFile[]>([]);
   const [selectedFile, setSelectedFile] = React.useState("");
   const [inspectResult, setInspectResult] = React.useState<InspectResponse | null>(null);
+  const [editorOptions, setEditorOptions] = React.useState<EditorOptions | null>(null);
+  const [pageMode, setPageMode] = React.useState<PageMode>("viewer");
   const [query, setQuery] = React.useState("");
   const [filterMode, setFilterMode] = React.useState<FilterMode>("all");
   const [fitImage, setFitImage] = React.useState(true);
@@ -195,6 +238,9 @@ function App() {
 
   React.useEffect(() => {
     loadFiles().catch((err) => setError(err.message));
+    fetchJson<EditorOptions>(`${API_BASE}/api/editor/options`)
+      .then(setEditorOptions)
+      .catch((err) => setError(err.message));
   }, [loadFiles]);
 
   async function inspectFile(fileName: string) {
@@ -223,6 +269,7 @@ function App() {
       });
       setInspectResult(data);
       setSelectedFile("");
+      setPageMode("viewer");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not upload DICOM");
     } finally {
@@ -230,7 +277,50 @@ function App() {
     }
   }
 
+  async function saveMetadataEdit(payload: Record<string, string>) {
+    if (!selectedFile) {
+      setError("Uploaded files can be viewed but cannot be written back. Select a file from Output Files to edit.");
+      return;
+    }
+    setLoading(true);
+    setError("");
+    try {
+      const data = await fetchJson<InspectResponse>(
+        `${API_BASE}/api/dicoms/${encodeURIComponent(selectedFile)}/metadata`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      );
+      setInspectResult(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not update DICOM metadata");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function confirmTextEdit(row: MetadataRow) {
+    const nextValue = window.prompt(`Edit ${row.keyword || row.tag}`, row.value);
+    if (nextValue === null || nextValue === row.value) return;
+    const confirmed = window.confirm(
+      `Confirm metadata update?\n\nFile: ${selectedFile}\nTag: ${row.tag} ${row.name}\nOld value: ${row.value}\nNew value: ${nextValue}`,
+    );
+    if (!confirmed) return;
+    saveMetadataEdit({ edit_type: "text", tag: row.tag, value: nextValue });
+  }
+
+  function confirmChoiceEdit(field: string, label: string, value: string) {
+    const confirmed = window.confirm(
+      `Confirm metadata update?\n\nFile: ${selectedFile}\nField: ${label}\nNew value: ${value}`,
+    );
+    if (!confirmed) return;
+    saveMetadataEdit({ edit_type: "choice", field, value });
+  }
+
   const activeName = inspectResult?.file_name || "No DICOM selected";
+  const canEdit = pageMode === "editor" && Boolean(selectedFile);
 
   return (
     <div className="app-shell">
@@ -239,10 +329,20 @@ function App() {
           <h1>DICOM Viewer</h1>
           <p>{activeName}</p>
         </div>
-        <button className="icon-button" onClick={() => loadFiles().catch((err) => setError(err.message))}>
-          <RefreshCcw size={18} />
-          Refresh
-        </button>
+        <div className="top-actions">
+          <div className="segmented page-switch" aria-label="Page mode">
+            <button className={pageMode === "viewer" ? "active" : ""} onClick={() => setPageMode("viewer")}>
+              Viewer
+            </button>
+            <button className={pageMode === "editor" ? "active" : ""} onClick={() => setPageMode("editor")}>
+              Editor
+            </button>
+          </div>
+          <button className="icon-button" onClick={() => loadFiles().catch((err) => setError(err.message))}>
+            <RefreshCcw size={18} />
+            Refresh
+          </button>
+        </div>
       </header>
 
       <main className="workspace">
@@ -303,6 +403,64 @@ function App() {
         {inspectResult ? <SummaryPanel summary={inspectResult.summary} /> : <aside className="summary-panel empty" />}
       </main>
 
+      {pageMode === "editor" && inspectResult && (
+        <section className="editor-card">
+          <div className="panel-title compact">
+            <Save size={17} />
+            <span>DICOM Editor</span>
+          </div>
+          {!selectedFile && (
+            <div className="editor-warning">
+              Uploaded files are read-only in this viewer. Select a file from Output Files to write metadata changes.
+            </div>
+          )}
+          <div className="editor-fields">
+            <label>
+              <span>Final Diagnosis ICD-11</span>
+              <select
+                disabled={!canEdit}
+                value={inspectResult.summary.final_diagnosis_code}
+                onChange={(event) => confirmChoiceEdit("final_diagnosis", "Final Diagnosis ICD-11", event.target.value)}
+              >
+                {editorOptions?.final_diagnosis.map((option) => (
+                  <option key={option.code} value={option.code}>
+                    {option.code} - {option.meaning}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Anatomic Region</span>
+              <select
+                disabled={!canEdit}
+                value={inspectResult.summary.anatomic_region_code}
+                onChange={(event) => confirmChoiceEdit("anatomic_region", "Anatomic Region", event.target.value)}
+              >
+                {editorOptions?.anatomic_region.map((option) => (
+                  <option key={option.code} value={option.code}>
+                    {option.code} - {option.meaning}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              <span>Laterality</span>
+              <select
+                disabled={!canEdit}
+                value={inspectResult.summary.laterality}
+                onChange={(event) => confirmChoiceEdit("laterality", "Laterality", event.target.value)}
+              >
+                {editorOptions?.laterality.map((option) => (
+                  <option key={option.code} value={option.code}>
+                    {option.code} - {option.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </section>
+      )}
+
       <section className="metadata-card">
         <div className="metadata-controls">
           <div className="search-box">
@@ -330,7 +488,15 @@ function App() {
           </div>
         </div>
         {inspectResult ? (
-          <MetadataTable rows={inspectResult.metadata} query={query} filterMode={filterMode} />
+          <MetadataTable
+            rows={inspectResult.metadata}
+            query={query}
+            filterMode={filterMode}
+            pageMode={pageMode}
+            canEdit={Boolean(selectedFile)}
+            editorOptions={editorOptions}
+            onTextEdit={confirmTextEdit}
+          />
         ) : (
           <div className="empty-table">Metadata will appear after a DICOM file is loaded.</div>
         )}

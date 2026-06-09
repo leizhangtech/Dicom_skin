@@ -54,6 +54,17 @@ button {
   font-size: 13px;
 }
 
+.top-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.page-switch {
+  background: #ffffff;
+}
+
 .workspace {
   min-height: 520px;
   display: grid;
@@ -241,6 +252,51 @@ button {
   min-height: 330px;
 }
 
+.editor-card {
+  background: #ffffff;
+  border-bottom: 1px solid #d9dee7;
+  padding: 14px;
+}
+
+.editor-warning {
+  margin-top: 10px;
+  color: #8a4b00;
+  background: #fff7e6;
+  border: 1px solid #ffd591;
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 13px;
+}
+
+.editor-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(220px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.editor-fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #46586e;
+  font-size: 13px;
+}
+
+.editor-fields select {
+  height: 38px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1f2d3d;
+  padding: 0 10px;
+}
+
+.editor-fields select:disabled {
+  color: #8b98a8;
+  background: #f3f5f7;
+}
+
 .metadata-controls {
   justify-content: flex-start;
   flex-wrap: wrap;
@@ -326,6 +382,26 @@ td {
   font-size: 13px;
 }
 
+.value-cell {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.edit-mini {
+  width: 28px;
+  height: 28px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #2c5f8f;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+}
+
 th {
   position: sticky;
   top: 0;
@@ -382,5 +458,9 @@ td {
 
   .search-box {
     min-width: 100%;
+  }
+
+  .editor-fields {
+    grid-template-columns: 1fr;
   }
 }
